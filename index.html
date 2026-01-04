@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>70 Bet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b8f3c">
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f1f1;
+}
+header {
+    background: #0b8f3c;
+    color: #fff;
+    padding: 15px;
+    font-size: 22px;
+    text-align: center;
+    font-weight: bold;
+}
+.container {
+    padding: 15px;
+}
+.card {
+    background: #fff;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+}
+button {
+    width: 100%;
+    padding: 10px;
+    background: #0b8f3c;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+}
+input, select {
+    width: 100%;
+    padding: 8px;
+    margin-top: 8px;
+}
+.hidden { display:none; }
+.game {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:10px;
+}
+.time {
+    font-weight:bold;
+}
+.status {
+    font-size:12px;
+    color:#555;
+}
+</style>
+</head>
+
+<body>
+
+<header>⚽ 70 BET</header>
+
+<div class="container">
+
+<div class="card" id="login">
+<h3>Login</h3>
+<input id="nome" placeholder="Nome">
+<input id="senha" type="password" placeholder="Senha">
+<button onclick="login()">Entrar</button>
+</div>
+
+<div class="card hidden" id="admin">
+<h3>👑 ADM</h3>
+<input id="timeA" placeholder="Time A">
+<input id="timeB" placeholder="Time B">
+<input type="datetime-local" id="horario">
+<button onclick="criarJogo()">Criar jogo</button>
+</div>
+
+<div class="card hidden" id="jogos"></div>
+
+<div class="card">
+<h3>🏆 Ranking</h3>
+<ul id="ranking"></ul>
+</div>
+
+</div>
+
+<script>
+const ADM = {nome:"admin", senha:"70bet"};
+let usuario = null;
+
+let jogos = JSON.parse(localStorage.getItem("jogos")) || [];
+let apostas = JSON.parse(localStorage.getItem("apostas")) || [];
+let pontos = JSON.parse(localStorage.getItem("pontos")) || {};
+
+function login(){
+    const nomeUsuario = document.getElementById("nome").value;
+    const senhaUsuario = document.getElementById("senha").value;
+
+    if(!nomeUsuario || !senhaUsuario){
+        alert("Preencha nome e senha");
+        return;
+    }
+
+    usuario = nomeUsuario;
+
+    document.getElementById("login").classList.add("hidden");
+
+    if(usuario === ADM.nome && senhaUsuario === ADM.senha){
+        document.getElementById("admin").classList.remove("hidden");
+    }
+
+    pontos[usuario] = pontos[usuario] || 0;
+
+    salvar();
+    render();
+    pedirNotificacao();
+}
+
+function criarJogo(){
+    jogos.push({
+        a: timeA.value,
+        b: timeB.value,
+        horario: new Date(horario.value).getTime(),
+        finalizado:false
+    });
+    salvar();
+    render();
+}
+
+function apostar(i){
+    const a = prompt("Gols Time A");
+    const b = prompt("Gols Time B");
+    apostas.push({nome:usuario, jogo:i, a, b});
+    salvar();
+    alert("Aposta feita!");
+}
+
+function render(){
+    jogosDiv = document.getElementById("jogos");
+    jogosDiv.innerHTML = "<h3>🎯 Jogos</h3>";
+    jogos.forEach((j,i)=>{
+        const agora = Date.now();
+        const iniciado = agora >= j.horario;
+        jogosDiv.innerHTML += `
+        <div class="game">
+            <div>
+                <div class="time">${j.a} x ${j.b}</div>
+                <div class="status">${new Date(j.horario).toLocaleString()}</div>
+            </div>
+            <button ${iniciado?'disabled':''} onclick="apostar(${i})">
+                ${iniciado?'Fechado':'Apostar'}
+            </button>
+        </div>`;
+    });
+
+    ranking.innerHTML="";
+    Object.keys(pontos).sort((a,b)=>pontos[b]-pontos[a]).forEach(p=>{
+        ranking.innerHTML+=`<li>${p} - ${pontos[p]} pts</li>`;
+    });
+}
+
+function salvar(){
+    localStorage.setItem("jogos",JSON.stringify(jogos));
+    localStorage.setItem("apostas",JSON.stringify(apostas));
+    localStorage.setItem("pontos",JSON.stringify(pontos));
+}
+
+function pedirNotificacao(){
+    if("Notification" in window){
+        Notification.requestPermission();
+    }
+}
+
+// ALERTA ANTES DO JOGO
+setInterval(()=>{
+    jogos.forEach(j=>{
+        if(!j.notificado && j.horario - Date.now() <= 60000 && j.horario > Date.now()){
+            new Notification("⚽ Jogo vai começar!",{
+                body: `${j.a} x ${j.b} em 1 minuto`
+            });
+            j.notificado = true;
+            salvar();
+        }
+    });
+},10000);
+
+render();
+
+// PWA
+if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js');
+}
+</script>
+
+</body>
+</html>
